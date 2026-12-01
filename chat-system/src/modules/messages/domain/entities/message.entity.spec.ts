@@ -1,7 +1,7 @@
 import { Message } from './message.entity';
-import { InvalidContentError } from '../errors/invalid-content.error';
-import { InvalidIdError } from '../errors/invalid-message-id.error';
-import { InvalidMessageDateError } from '../errors/invalid-message-date.error';
+import { InvalidContentError } from '../../errors/invalid-content.error';
+import { InvalidIdError } from '../../errors/invalid-message-id.error';
+import { InvalidMessageDateError } from '../../errors/invalid-message-date.error';
 
 describe('Message Entity', () => {
   const createdAt = new Date('2026-01-01T10:00:00.000Z');
@@ -136,7 +136,7 @@ describe('Message Entity', () => {
 
       expect(message.updatedAt).toEqual(createdAt);
     });
-    
+
 
   });
 });
