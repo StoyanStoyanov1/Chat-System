@@ -17,10 +17,14 @@ export class InMemoryMessageRepository implements MessageRepository {
   }
 
   findByConversationId(conversationId: string): Promise<Message[]> {
-    const messages =  Array.from(this.messages.values()).filter(
+    const messages = Array.from(this.messages.values()).filter(
       (message) => message.conversationId === conversationId,
     );
 
     return Promise.resolve(messages);
+  }
+
+  deleteById(id: string): Promise<boolean> {
+    return Promise.resolve(this.messages.delete(id));
   }
 }
