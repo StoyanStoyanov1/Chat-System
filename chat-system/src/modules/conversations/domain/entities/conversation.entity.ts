@@ -12,8 +12,12 @@ export class Conversation {
   ) {}
 
   static create(props: CreateConversationProps): Conversation {
-    if (!props.id.trim()) {
+    if (typeof props.id !== 'string' || !props.id.trim()) {
       throw new Error('Conversation id cannot be empty');
+    }
+
+    if (!Array.isArray(props.participantIds)) {
+      throw new Error('Conversation participants must be an array');
     }
 
     if (props.participantIds.length < 2) {
@@ -30,7 +34,7 @@ export class Conversation {
       throw new Error('Conversation participants must be unique');
     }
 
-    if (Number.isNaN(props.createdAt.getTime())) {
+    if (!(props.createdAt instanceof Date) || Number.isNaN(props.createdAt.getTime())) {
       throw new Error('Invalid conversation creation date');
     }
 

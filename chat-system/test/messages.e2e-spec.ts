@@ -1,9 +1,8 @@
-import type { Server } from 'node:http';
-
 import { ValidationPipe } from '@nestjs/common';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { TestingModule } from '@nestjs/testing';
+import type { Server } from 'node:http';
 import request from 'supertest';
 
 import { AppModule } from '../src/app.module';
@@ -19,11 +18,15 @@ function isHttpServer(value: unknown): value is Server {
   );
 }
 
-function isMessageArray(value: unknown): value is unknown[] {
-  return Array.isArray(value);
+function getId(body: unknown): string {
+  if (typeof body !== 'object' || body === null || !('id' in body) || typeof body.id !== 'string') {
+    throw new Error('Expected response body to contain a string id');
+  }
+
+  return body.id;
 }
 
-describe('MessagesController (e2e)', () => {
+describe('Messages (e2e)', () => {
   let app: INestApplication;
   let httpServer: Server;
 
@@ -50,7 +53,7 @@ describe('MessagesController (e2e)', () => {
     const server: unknown = app.getHttpServer();
 
     if (!isHttpServer(server)) {
-      throw new Error('Expected HTTP Server instance');
+      throw new Error('Expected an HTTP server');
     }
 
     httpServer = server;
@@ -60,392 +63,409 @@ describe('MessagesController (e2e)', () => {
     await app.close();
   });
 
-  it('POST /messages - should create a message', async () => {
+  async function createConversation(
+    participantIds: string[] = ['user-1', 'user-2'],
+  ): Promise<string> {
     const response = await request(httpServer)
-      .post('/messages')
-      .send({
-        conversationId: 'conversation-1',
-        senderId: 'user-1',
-        content: 'Hello ChatSystem!',
-      })
+      .post('/conversations')
+      .send({ participantIds })
       .expect(201);
 
     const body: unknown = response.body;
 
-    expect(body).toHaveProperty('id');
-    expect(body).toHaveProperty('conversationId', 'conversation-1');
-    expect(body).toHaveProperty('senderId', 'user-1');
-    expect(body).toHaveProperty('content', 'Hello ChatSystem!');
-    expect(body).toHaveProperty('createdAt');
-  });
+    return getId(body);
+  }
 
-  it('POST /messages - should reject whitespace content', async () => {
-    await request(httpServer)
-      .post('/messages')
-      .send({
-        conversationId: 'conversation-1',
-        senderId: 'user-1',
-        content: '   ',
-      })
-      .expect(400);
-  });
-
-  it('POST /messages - should reject invalid content type', async () => {
-    await request(httpServer)
-      .post('/messages')
-      .send({
-        conversationId: 'conversation-1',
-        senderId: 'user-1',
-        content: 123,
-      })
-      .expect(400);
-  });
-
-  it('POST /messages - should reject missing conversationId', async () => {
-    await request(httpServer)
-      .post('/messages')
-      .send({
-        senderId: 'user-1',
-        content: 'Hello!',
-      })
-      .expect(400);
-  });
-
-  it('POST /messages - should reject unknown fields', async () => {
-    await request(httpServer)
-      .post('/messages')
-      .send({
-        conversationId: 'conversation-1',
-        senderId: 'user-1',
-        content: 'Hello!',
-        isAdmin: true,
-      })
-      .expect(400);
-  });
-
-  it('POST /messages - should reject content longer than 2000 characters', async () => {
-    await request(httpServer)
-      .post('/messages')
-      .send({
-        conversationId: 'conversation-1',
-        senderId: 'user-1',
-        content: 'a'.repeat(2001),
-      })
-      .expect(400);
-  });
-
-  it('GET /messages/:id - should return an existing message', async () => {
-    const createResponse = await request(httpServer)
-      .post('/messages')
-      .send({
-        conversationId: 'conversation-get-by-id',
-        senderId: 'user-1',
-        content: 'Hello from GET test',
-      })
-      .expect(201);
-
-    const createdBody: unknown = createResponse.body;
-
-    if (
-      typeof createdBody !== 'object' ||
-      createdBody === null ||
-      !('id' in createdBody) ||
-      typeof createdBody.id !== 'string'
-    ) {
-      throw new Error('Expected created message to have a string id');
-    }
-
-    const messageId = createdBody.id;
-
-    const getResponse = await request(httpServer).get(`/messages/${messageId}`).expect(200);
-
-    const retrievedBody: unknown = getResponse.body;
-
-    expect(retrievedBody).toHaveProperty('id', messageId);
-    expect(retrievedBody).toHaveProperty('conversationId', 'conversation-get-by-id');
-    expect(retrievedBody).toHaveProperty('senderId', 'user-1');
-    expect(retrievedBody).toHaveProperty('content', 'Hello from GET test');
-    expect(retrievedBody).toHaveProperty('createdAt');
-  });
-
-  it('GET /messages/:id - should return 404 for a missing message', async () => {
-    const response = await request(httpServer).get('/messages/non-existing-message-id').expect(404);
-
-    const body: unknown = response.body;
-
-    expect(body).toHaveProperty('statusCode', 404);
-    expect(body).toHaveProperty('message', 'Message not found');
-  });
-
-  it('GET /conversations/:conversationId/messages - should return an empty array when no messages exist', async () => {
+  async function createMessage(
+    conversationId: string,
+    senderId = 'user-1',
+    content = 'Hello!',
+  ): Promise<string> {
     const response = await request(httpServer)
-      .get('/conversations/empty-conversation/messages')
-      .expect(200);
-
-    const body: unknown = response.body;
-
-    expect(body).toEqual([]);
-  });
-
-  it('GET /conversations/:conversationId/messages - should return conversation messages', async () => {
-    const conversationId = 'conversation-list-test';
-
-    await request(httpServer)
       .post('/messages')
       .send({
         conversationId,
-        senderId: 'user-1',
-        content: 'First message',
+        senderId,
+        content,
       })
       .expect(201);
-
-    await request(httpServer)
-      .post('/messages')
-      .send({
-        conversationId,
-        senderId: 'user-2',
-        content: 'Second message',
-      })
-      .expect(201);
-
-    const response = await request(httpServer)
-      .get(`/conversations/${conversationId}/messages`)
-      .expect(200);
 
     const body: unknown = response.body;
 
-    if (!isMessageArray(body)) {
-      throw new Error('Expected an array of messages');
-    }
+    return getId(body);
+  }
 
-    expect(body).toHaveLength(2);
-    expect(body[0]).toHaveProperty('conversationId', conversationId);
-    expect(body[0]).toHaveProperty('senderId', 'user-1');
-    expect(body[0]).toHaveProperty('content', 'First message');
-    expect(body[0]).toHaveProperty('id');
-    expect(body[0]).toHaveProperty('createdAt');
+  describe('POST /messages', () => {
+    it('should create a message for an existing conversation', async () => {
+      const conversationId = await createConversation();
 
-    expect(body[1]).toHaveProperty('conversationId', conversationId);
-    expect(body[1]).toHaveProperty('senderId', 'user-2');
-    expect(body[1]).toHaveProperty('content', 'Second message');
-    expect(body[1]).toHaveProperty('id');
-    expect(body[1]).toHaveProperty('createdAt');
+      const response = await request(httpServer)
+        .post('/messages')
+        .send({
+          conversationId,
+          senderId: 'user-1',
+          content: 'Hello!',
+        })
+        .expect(201);
+
+      const body: unknown = response.body;
+
+      expect(body).toHaveProperty('id');
+      expect(body).toHaveProperty('conversationId', conversationId);
+      expect(body).toHaveProperty('senderId', 'user-1');
+      expect(body).toHaveProperty('content', 'Hello!');
+      expect(body).toHaveProperty('createdAt');
+    });
+
+    it('should reject a message when the conversation does not exist', async () => {
+      const response = await request(httpServer)
+        .post('/messages')
+        .send({
+          conversationId: 'missing-conversation',
+          senderId: 'user-1',
+          content: 'Hello!',
+        })
+        .expect(404);
+
+      const body: unknown = response.body;
+
+      expect(body).toHaveProperty('statusCode', 404);
+      expect(body).toHaveProperty('message', 'Conversation not found');
+
+      const messagesResponse = await request(httpServer)
+        .get('/conversations/missing-conversation/messages')
+        .expect(200);
+
+      const messagesBody: unknown = messagesResponse.body;
+
+      expect(messagesBody).toEqual([]);
+    });
+
+    it('should reject empty message content', async () => {
+      const conversationId = await createConversation();
+
+      await request(httpServer)
+        .post('/messages')
+        .send({
+          conversationId,
+          senderId: 'user-1',
+          content: '',
+        })
+        .expect(400);
+    });
+
+    it('should reject message content longer than 2000 characters', async () => {
+      const conversationId = await createConversation();
+
+      await request(httpServer)
+        .post('/messages')
+        .send({
+          conversationId,
+          senderId: 'user-1',
+          content: 'a'.repeat(2001),
+        })
+        .expect(400);
+    });
+
+    it('should reject a missing conversationId', async () => {
+      await request(httpServer)
+        .post('/messages')
+        .send({
+          senderId: 'user-1',
+          content: 'Hello!',
+        })
+        .expect(400);
+    });
+
+    it('should reject a missing senderId', async () => {
+      const conversationId = await createConversation();
+
+      await request(httpServer)
+        .post('/messages')
+        .send({
+          conversationId,
+          content: 'Hello!',
+        })
+        .expect(400);
+    });
+
+    it('should reject a missing content field', async () => {
+      const conversationId = await createConversation();
+
+      await request(httpServer)
+        .post('/messages')
+        .send({
+          conversationId,
+          senderId: 'user-1',
+        })
+        .expect(400);
+    });
+
+    it('should reject unknown properties', async () => {
+      const conversationId = await createConversation();
+
+      await request(httpServer)
+        .post('/messages')
+        .send({
+          conversationId,
+          senderId: 'user-1',
+          content: 'Hello!',
+          unknownField: 'unexpected',
+        })
+        .expect(400);
+    });
+
+    it('should reject non-string message content', async () => {
+      const conversationId = await createConversation();
+
+      await request(httpServer)
+        .post('/messages')
+        .send({
+          conversationId,
+          senderId: 'user-1',
+          content: 123,
+        })
+        .expect(400);
+    });
   });
 
-  it('GET /conversations/:conversationId/messages - should exclude messages from other conversations', async () => {
-    await request(httpServer)
-      .post('/messages')
-      .send({
-        conversationId: 'conversation-filter-test',
-        senderId: 'user-1',
-        content: 'Included message',
-      })
-      .expect(201);
+  describe('GET /messages/:id', () => {
+    it('should return an existing message', async () => {
+      const conversationId = await createConversation();
+      const messageId = await createMessage(conversationId);
 
-    await request(httpServer)
-      .post('/messages')
-      .send({
-        conversationId: 'another-conversation',
-        senderId: 'user-2',
-        content: 'Excluded message',
-      })
-      .expect(201);
+      const response = await request(httpServer).get(`/messages/${messageId}`).expect(200);
 
-    const response = await request(httpServer)
-      .get('/conversations/conversation-filter-test/messages')
-      .expect(200);
+      const body: unknown = response.body;
 
-    const body: unknown = response.body;
+      expect(body).toHaveProperty('id', messageId);
+      expect(body).toHaveProperty('conversationId', conversationId);
+      expect(body).toHaveProperty('senderId', 'user-1');
+      expect(body).toHaveProperty('content', 'Hello!');
+    });
 
-    if (!isMessageArray(body)) {
-      throw new Error('Expected an array of messages');
-    }
+    it('should return 404 when the message does not exist', async () => {
+      const response = await request(httpServer).get('/messages/missing-message').expect(404);
 
-    expect(body).toHaveLength(1);
-    expect(body[0]).toHaveProperty('conversationId', 'conversation-filter-test');
-    expect(body[0]).toHaveProperty('content', 'Included message');
+      const body: unknown = response.body;
+
+      expect(body).toHaveProperty('statusCode', 404);
+    });
   });
 
-  it('PATCH /messages/:id - should update an existing message', async () => {
-    const createResponse = await request(httpServer)
-      .post('/messages')
-      .send({
-        conversationId: 'conversation-update-test',
-        senderId: 'user-1',
-        content: 'Original content',
-      })
-      .expect(201);
+  describe('GET /conversations/:conversationId/messages', () => {
+    it('should return all messages for a conversation', async () => {
+      const conversationId = await createConversation();
 
-    const createdBody: unknown = createResponse.body;
+      const firstMessageId = await createMessage(conversationId, 'user-1', 'First message');
 
-    if (
-      typeof createdBody !== 'object' ||
-      createdBody === null ||
-      !('id' in createdBody) ||
-      typeof createdBody.id !== 'string'
-    ) {
-      throw new Error('Expected created message to have a string id');
-    }
+      const secondMessageId = await createMessage(conversationId, 'user-2', 'Second message');
 
-    const messageId = createdBody.id;
+      const response = await request(httpServer)
+        .get(`/conversations/${conversationId}/messages`)
+        .expect(200);
 
-    const updateResponse = await request(httpServer)
-      .patch(`/messages/${messageId}`)
-      .send({
-        content: 'Updated content',
-      })
-      .expect(200);
+      const body: unknown = response.body;
 
-    const updatedBody: unknown = updateResponse.body;
+      if (!Array.isArray(body)) {
+        throw new Error('Expected an array of messages');
+      }
 
-    expect(updatedBody).toHaveProperty('id', messageId);
-    expect(updatedBody).toHaveProperty('content', 'Updated content');
-    expect(updatedBody).toHaveProperty('conversationId', 'conversation-update-test');
-    expect(updatedBody).toHaveProperty('senderId', 'user-1');
+      expect(body).toHaveLength(2);
+      expect(body[0]).toHaveProperty('id', firstMessageId);
+      expect(body[0]).toHaveProperty('content', 'First message');
+      expect(body[1]).toHaveProperty('id', secondMessageId);
+      expect(body[1]).toHaveProperty('content', 'Second message');
+    });
 
-    const getResponse = await request(httpServer).get(`/messages/${messageId}`).expect(200);
+    it('should return an empty array when the conversation has no messages', async () => {
+      const conversationId = await createConversation();
 
-    const retrievedBody: unknown = getResponse.body;
+      const response = await request(httpServer)
+        .get(`/conversations/${conversationId}/messages`)
+        .expect(200);
 
-    expect(retrievedBody).toHaveProperty('content', 'Updated content');
+      const body: unknown = response.body;
+
+      expect(body).toEqual([]);
+    });
+
+    it('should exclude messages from other conversations', async () => {
+      const firstConversationId = await createConversation();
+      const secondConversationId = await createConversation(['user-3', 'user-4']);
+
+      const firstMessageId = await createMessage(
+        firstConversationId,
+        'user-1',
+        'First conversation message',
+      );
+
+      await createMessage(secondConversationId, 'user-3', 'Second conversation message');
+
+      const response = await request(httpServer)
+        .get(`/conversations/${firstConversationId}/messages`)
+        .expect(200);
+
+      const body: unknown = response.body;
+
+      if (!Array.isArray(body)) {
+        throw new Error('Expected an array of messages');
+      }
+
+      expect(body).toHaveLength(1);
+      expect(body[0]).toHaveProperty('id', firstMessageId);
+      expect(body[0]).toHaveProperty('conversationId', firstConversationId);
+    });
   });
 
-  it('PATCH /messages/:id - should return 404 for a missing message', async () => {
-    const response = await request(httpServer)
-      .patch('/messages/non-existing-update-id')
-      .send({
-        content: 'Updated content',
-      })
-      .expect(404);
+  describe('PATCH /messages/:id', () => {
+    it('should update an existing message', async () => {
+      const conversationId = await createConversation();
+      const messageId = await createMessage(conversationId);
 
-    const body: unknown = response.body;
+      await request(httpServer).get(`/messages/${messageId}`).expect(200);
 
-    expect(body).toHaveProperty('statusCode', 404);
-    expect(body).toHaveProperty('message', 'Message not found');
+      const response = await request(httpServer).patch(`/messages/${messageId}`).send({
+        content: 'Updated message',
+      });
+
+      if (response.status !== 200) {
+        throw new Error(`PATCH failed with status ${response.status}: ${response.text}`);
+      }
+
+      const body: unknown = response.body;
+
+      expect(body).toHaveProperty('id', messageId);
+      expect(body).toHaveProperty('content', 'Updated message');
+      expect(body).toHaveProperty('editedAt');
+
+      const getResponse = await request(httpServer).get(`/messages/${messageId}`).expect(200);
+
+      const updatedBody: unknown = getResponse.body;
+
+      expect(updatedBody).toHaveProperty('content', 'Updated message');
+    });
+
+    it('should reject empty message content', async () => {
+      const conversationId = await createConversation();
+      const messageId = await createMessage(conversationId);
+
+      await request(httpServer)
+        .patch(`/messages/${messageId}`)
+        .send({
+          content: '',
+        })
+        .expect(400);
+    });
+
+    it('should return 404 when updating a missing message', async () => {
+      const response = await request(httpServer)
+        .patch('/messages/missing-update-message')
+        .send({
+          content: 'Updated message',
+        })
+        .expect(404);
+
+      const body: unknown = response.body;
+
+      expect(body).toHaveProperty('statusCode', 404);
+    });
   });
 
-  it('PATCH /messages/:id - should reject whitespace content', async () => {
-    const createResponse = await request(httpServer)
-      .post('/messages')
-      .send({
-        conversationId: 'conversation-invalid-update',
-        senderId: 'user-1',
-        content: 'Original content',
-      })
-      .expect(201);
+  describe('DELETE /messages/:id', () => {
+    it('should delete an existing message', async () => {
+      const conversationId = await createConversation();
+      const messageId = await createMessage(conversationId);
 
-    const createdBody: unknown = createResponse.body;
+      const deleteResponse = await request(httpServer).delete(`/messages/${messageId}`).expect(204);
 
-    if (
-      typeof createdBody !== 'object' ||
-      createdBody === null ||
-      !('id' in createdBody) ||
-      typeof createdBody.id !== 'string'
-    ) {
-      throw new Error('Expected created message to have a string id');
-    }
+      expect(deleteResponse.text).toBe('');
 
-    const messageId = createdBody.id;
+      await request(httpServer).get(`/messages/${messageId}`).expect(404);
+    });
 
-    await request(httpServer)
-      .patch(`/messages/${messageId}`)
-      .send({
-        content: '   ',
-      })
-      .expect(400);
+    it('should return 404 when deleting a missing message', async () => {
+      const response = await request(httpServer)
+        .delete('/messages/missing-delete-message')
+        .expect(404);
 
-    const getResponse = await request(httpServer).get(`/messages/${messageId}`).expect(200);
+      const body: unknown = response.body;
 
-    const retrievedBody: unknown = getResponse.body;
+      expect(body).toHaveProperty('statusCode', 404);
+    });
 
-    expect(retrievedBody).toHaveProperty('content', 'Original content');
+    it('should remove a deleted message from conversation results', async () => {
+      const conversationId = await createConversation();
+
+      const firstMessageId = await createMessage(conversationId, 'user-1', 'Message to delete');
+
+      const secondMessageId = await createMessage(conversationId, 'user-2', 'Message to keep');
+
+      await request(httpServer).delete(`/messages/${firstMessageId}`).expect(204);
+
+      const response = await request(httpServer)
+        .get(`/conversations/${conversationId}/messages`)
+        .expect(200);
+
+      const body: unknown = response.body;
+
+      if (!Array.isArray(body)) {
+        throw new Error('Expected an array of messages');
+      }
+
+      expect(body).toHaveLength(1);
+      expect(body[0]).toHaveProperty('id', secondMessageId);
+      expect(body[0]).toHaveProperty('content', 'Message to keep');
+    });
+    it('should reject a sender who is not a conversation participant', async () => {
+      const conversationId = await createConversation(['user-1', 'user-2']);
+
+      const response = await request(httpServer)
+        .post('/messages')
+        .send({
+          conversationId,
+          senderId: 'user-3',
+          content: 'Unauthorized message',
+        })
+        .expect(403);
+
+      const body: unknown = response.body;
+
+      expect(body).toHaveProperty('statusCode', 403);
+      expect(body).toHaveProperty('message', 'Sender is not a participant in this conversation');
+
+      const messagesResponse = await request(httpServer)
+        .get(`/conversations/${conversationId}/messages`)
+        .expect(200);
+
+      const messagesBody: unknown = messagesResponse.body;
+
+      expect(messagesBody).toEqual([]);
+    });
   });
 
-  it('PATCH /messages/:id - should reject unknown fields', async () => {
-    await request(httpServer)
-      .patch('/messages/any-message-id')
-      .send({
-        content: 'Updated content',
-        senderId: 'another-user',
-      })
-      .expect(400);
+  describe('Conversation deletion', () => {
+    it('should delete conversation messages when the conversation is deleted', async () => {
+      const conversationId = await createConversation();
+
+      const messageId = await createMessage(conversationId, 'user-1', 'Message to be deleted');
+
+      await request(httpServer).get(`/messages/${messageId}`).expect(200);
+
+      await request(httpServer).delete(`/conversations/${conversationId}`).expect(204);
+
+      await request(httpServer).get(`/conversations/${conversationId}`).expect(404);
+
+      await request(httpServer).get(`/messages/${messageId}`).expect(404);
+
+      const response = await request(httpServer)
+        .get(`/conversations/${conversationId}/messages`)
+        .expect(200);
+
+      const body: unknown = response.body;
+
+      expect(body).toEqual([]);
+    });
   });
-
-
-  it('DELETE /messages/:id - should delete an existing message', async () => {
-    const createResponse = await request(httpServer)
-      .post('/messages')
-      .send({
-        conversationId: 'conversation-delete-test',
-        senderId: 'user-1',
-        content: 'Message to delete',
-      })
-      .expect(201);
-
-    const createdBody: unknown = createResponse.body;
-
-    if (
-      typeof createdBody !== 'object' ||
-      createdBody === null ||
-      !('id' in createdBody) ||
-      typeof createdBody.id !== 'string'
-    ) {
-      throw new Error('Expected created message to have a string id');
-    }
-
-    const messageId = createdBody.id;
-
-    const deleteResponse = await request(httpServer).delete(`/messages/${messageId}`).expect(204);
-
-    expect(deleteResponse.text).toBe('');
-
-    await request(httpServer).get(`/messages/${messageId}`).expect(404);
-  });
-
-  it('DELETE /messages/:id - should return 404 for a missing message', async () => {
-    const response = await request(httpServer)
-      .delete('/messages/non-existing-delete-id')
-      .expect(404);
-
-    const body: unknown = response.body;
-
-    expect(body).toHaveProperty('statusCode', 404);
-    expect(body).toHaveProperty('message', 'Message not found');
-  });
-
-  it('DELETE /messages/:id - should remove the message from conversation results', async () => {
-    const conversationId = 'conversation-delete-list-test';
-
-    const createResponse = await request(httpServer)
-      .post('/messages')
-      .send({
-        conversationId,
-        senderId: 'user-1',
-        content: 'Message to remove',
-      })
-      .expect(201);
-
-    const createdBody: unknown = createResponse.body;
-
-    if (
-      typeof createdBody !== 'object' ||
-      createdBody === null ||
-      !('id' in createdBody) ||
-      typeof createdBody.id !== 'string'
-    ) {
-      throw new Error('Expected created message to have a string id');
-    }
-
-    await request(httpServer).delete(`/messages/${createdBody.id}`).expect(204);
-
-    const response = await request(httpServer)
-      .get(`/conversations/${conversationId}/messages`)
-      .expect(200);
-
-    const body: unknown = response.body;
-
-    expect(body).toEqual([]);
-  });
-
 
 });

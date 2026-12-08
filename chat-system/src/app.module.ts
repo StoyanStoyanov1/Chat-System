@@ -2,7 +2,9 @@ import { Module } from '@nestjs/common';
 
 import {HealthModule} from './modules/health/health.module';
 import {MessagesModule} from './modules/messages/messages.module';
+import { ConversationsModule } from './modules/conversations/conversations.module';
+import { ChatOperationsModule } from './modules/chat-operations/chat-operations.module';
 @Module({
-  imports: [MessagesModule, HealthModule],
+  imports: [HealthModule, ConversationsModule, MessagesModule, ChatOperationsModule],
 })
 export class AppModule {}

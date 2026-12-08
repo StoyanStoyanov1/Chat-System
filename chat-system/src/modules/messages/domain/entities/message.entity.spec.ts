@@ -137,6 +137,53 @@ describe('Message Entity', () => {
       expect(message.updatedAt).toEqual(createdAt);
     });
 
+    it('should initialize editedAt as null for a new message', () => {
+      const message = Message.create({
+        id: 'message-1',
+        conversationId: 'conversation-1',
+        senderId: 'user-1',
+        content: 'Hello!',
+        createdAt: new Date('2026-01-01T10:00:00.000Z'),
+      });
+
+      expect(message.editedAt).toBeNull();
+      expect(message.updatedAt).toEqual(message.createdAt);
+    });
+
+    it('should update editedAt when message content changes', () => {
+      const message = Message.create({
+        id: 'message-1',
+        conversationId: 'conversation-1',
+        senderId: 'user-1',
+        content: 'Hello!',
+        createdAt: new Date('2026-01-01T10:00:00.000Z'),
+      });
+
+      const editedAt = new Date('2026-01-01T10:05:00.000Z');
+
+      message.edit('Updated message', editedAt);
+
+      expect(message.content).toBe('Updated message');
+      expect(message.editedAt).toEqual(editedAt);
+      expect(message.updatedAt).toEqual(editedAt);
+      expect(message.createdAt).toEqual(new Date('2026-01-01T10:00:00.000Z'));
+    });
+
+    it('should not update editedAt when content remains unchanged', () => {
+      const message = Message.create({
+        id: 'message-1',
+        conversationId: 'conversation-1',
+        senderId: 'user-1',
+        content: 'Hello!',
+        createdAt: new Date('2026-01-01T10:00:00.000Z'),
+      });
+
+      message.edit('Hello!', new Date('2026-01-01T10:05:00.000Z'));
+
+      expect(message.editedAt).toBeNull();
+      expect(message.updatedAt).toEqual(message.createdAt);
+    });
+
 
   });
 });

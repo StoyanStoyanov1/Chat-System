@@ -8,6 +8,7 @@ export interface CreateMessageProps {
   readonly senderId: string;
   readonly content: string;
   readonly createdAt: Date;
+  readonly editedAt?: Date | null;
 }
 
 export class Message {
@@ -17,6 +18,7 @@ export class Message {
   private _content: string;
   private readonly _createdAt: Date;
   private _updatedAt: Date;
+  private _editedAt: Date | null;
 
   private constructor(props: CreateMessageProps) {
     const id = Message.validateId(props.id, 'id');
@@ -24,13 +26,20 @@ export class Message {
     const senderId = Message.validateId(props.senderId, 'senderId');
     const content = Message.validateContent(props.content);
     const createdAt = Message.validateDate(props.createdAt);
+    const editedAt = props.editedAt == null ? null : Message.validateDate(props.editedAt);
+
+    if (editedAt !== null && editedAt.getTime() < createdAt.getTime()) {
+      throw new InvalidMessageDateError();
+    }
 
     this._id = id;
     this._conversationId = conversationId;
     this._senderId = senderId;
     this._content = content;
     this._createdAt = createdAt;
-    this._updatedAt = new Date(createdAt);
+    this._editedAt = editedAt;
+    this._updatedAt =
+      editedAt === null ? new Date(createdAt.getTime()) : new Date(editedAt.getTime());
   }
 
   static create(props: CreateMessageProps): Message {
@@ -54,11 +63,15 @@ export class Message {
   }
 
   get createdAt(): Date {
-    return new Date(this._createdAt);
+    return new Date(this._createdAt.getTime());
   }
 
   get updatedAt(): Date {
-    return new Date(this._updatedAt);
+    return new Date(this._updatedAt.getTime());
+  }
+
+  get editedAt(): Date | null {
+    return this._editedAt === null ? null : new Date(this._editedAt.getTime());
   }
 
   edit(newContent: string, editedAt: Date): void {
@@ -74,7 +87,8 @@ export class Message {
     }
 
     this._content = validatedContent;
-    this._updatedAt = validatedDate;
+    this._updatedAt = new Date(validatedDate.getTime());
+    this._editedAt = new Date(validatedDate.getTime());
   }
 
   private static validateId(value: string, field: string): string {
@@ -102,6 +116,6 @@ export class Message {
       throw new InvalidMessageDateError();
     }
 
-    return new Date(date);
+    return new Date(date.getTime());
   }
 }

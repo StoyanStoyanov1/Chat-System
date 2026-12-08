@@ -27,4 +27,17 @@ export class InMemoryMessageRepository implements MessageRepository {
   deleteById(id: string): Promise<boolean> {
     return Promise.resolve(this.messages.delete(id));
   }
+
+  deleteByConversationId(conversationId: string): Promise<number> {
+    let deletedCount = 0;
+
+    for (const [id, message] of this.messages.entries()) {
+      if (message.conversationId === conversationId) {
+        this.messages.delete(id);
+        deletedCount += 1;
+      }
+    }
+
+    return Promise.resolve(deletedCount);
+  }
 }

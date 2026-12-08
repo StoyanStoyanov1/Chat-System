@@ -8,4 +8,6 @@ export interface MessageRepository {
   findByConversationId(conversationId: string): Promise<Message[]>;
 
   deleteById(id: string): Promise<boolean>;
+
+  deleteByConversationId(conversationId: string): Promise<number>;
 }

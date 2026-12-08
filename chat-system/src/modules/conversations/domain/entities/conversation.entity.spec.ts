@@ -98,4 +98,45 @@ describe('Conversation Entity', () => {
 
     expect(conversation.createdAt).toEqual(new Date('2026-01-01T10:00:00.000Z'));
   });
+
+  it('should reject a non-string conversation id at runtime', () => {
+    expect(() =>
+      Conversation.create({
+        id: 123 as unknown as string,
+        participantIds: ['user-1', 'user-2'],
+        createdAt,
+      }),
+    ).toThrow('Conversation id cannot be empty');
+  });
+
+  it('should reject a non-array participants value at runtime', () => {
+    expect(() =>
+      Conversation.create({
+        id: 'conversation-1',
+        participantIds: null as unknown as string[],
+        createdAt,
+      }),
+    ).toThrow('Conversation participants must be an array');
+  });
+
+  it('should reject a non-string participant id at runtime', () => {
+    expect(() =>
+      Conversation.create({
+        id: 'conversation-1',
+        participantIds: ['user-1', 42 as unknown as string],
+        createdAt,
+      }),
+    ).toThrow('Participant id cannot be empty');
+  });
+
+  it('should reject a non-Date creation value at runtime', () => {
+    expect(() =>
+      Conversation.create({
+        id: 'conversation-1',
+        participantIds: ['user-1', 'user-2'],
+        createdAt: '2026-01-01' as unknown as Date,
+      }),
+    ).toThrow('Invalid conversation creation date');
+  });
+
 });
