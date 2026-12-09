@@ -138,5 +138,4 @@ describe('Conversation Entity', () => {
       }),
     ).toThrow('Invalid conversation creation date');
   });
-
 });

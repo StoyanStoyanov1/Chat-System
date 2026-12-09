@@ -467,5 +467,4 @@ describe('Messages (e2e)', () => {
       expect(body).toEqual([]);
     });
   });
-
 });

@@ -1,11 +1,4 @@
-import {
-  ArrayMinSize,
-  ArrayUnique,
-  IsArray,
-  IsNotEmpty,
-  IsString,
-  Matches
-} from 'class-validator';
+import { ArrayMinSize, ArrayUnique, IsArray, IsNotEmpty, IsString, Matches } from 'class-validator';
 
 export class CreateConversationDto {
   @IsArray()

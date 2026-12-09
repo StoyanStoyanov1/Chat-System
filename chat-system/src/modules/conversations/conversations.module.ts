@@ -7,7 +7,7 @@ import { CONVERSATION_REPOSITORY } from './application/tokens/conversation-repos
 import { InMemoryConversationRepository } from './infrastructure/repositories/in-memory-conversation.repository';
 import { ConversationsController } from './presentation/controllers/conversations.controller';
 import { UserConversationsController } from './presentation/controllers/user-conversations.controller';
-import {DeleteConversationUseCase} from './application/use-cases/delete-conversation.use-case';
+import { DeleteConversationUseCase } from './application/use-cases/delete-conversation.use-case';
 
 @Module({
   controllers: [ConversationsController, UserConversationsController],

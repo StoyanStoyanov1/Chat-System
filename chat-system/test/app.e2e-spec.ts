@@ -22,11 +22,8 @@ describe('HealthController (e2e)', () => {
   });
 
   it('GET /health should return 200 OK', async () => {
-    await request(app.getHttpServer())
-      .get('/health')
-      .expect(200)
-      .expect({
-        status: 'ok',
-      });
+    await request(app.getHttpServer()).get('/health').expect(200).expect({
+      status: 'ok',
+    });
   });
 });

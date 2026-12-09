@@ -134,5 +134,4 @@ describe('CreateMessageUseCase', () => {
 
     expect(messages).toEqual([]);
   });
-
 });

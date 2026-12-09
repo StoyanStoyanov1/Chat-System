@@ -299,5 +299,4 @@ describe('ConversationsController (e2e)', () => {
 
     expect(body).toEqual([]);
   });
-
 });

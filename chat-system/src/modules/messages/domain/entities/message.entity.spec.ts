@@ -183,7 +183,5 @@ describe('Message Entity', () => {
       expect(message.editedAt).toBeNull();
       expect(message.updatedAt).toEqual(message.createdAt);
     });
-
-
   });
 });

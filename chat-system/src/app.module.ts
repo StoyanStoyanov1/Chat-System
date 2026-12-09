@@ -1,9 +1,10 @@
 import { Module } from '@nestjs/common';
 import { UsersModule } from './modules/users/users.module';
-import {HealthModule} from './modules/health/health.module';
-import {MessagesModule} from './modules/messages/messages.module';
+import { HealthModule } from './modules/health/health.module';
+import { MessagesModule } from './modules/messages/messages.module';
 import { ConversationsModule } from './modules/conversations/conversations.module';
 import { ChatOperationsModule } from './modules/chat-operations/chat-operations.module';
+import { AuthModule } from './modules/auth/auth.module';
 
 @Module({
   imports: [
@@ -11,6 +12,8 @@ import { ChatOperationsModule } from './modules/chat-operations/chat-operations.
     ConversationsModule,
     MessagesModule,
     ChatOperationsModule,
-    UsersModule],
+    UsersModule,
+    AuthModule,
+  ],
 })
 export class AppModule {}

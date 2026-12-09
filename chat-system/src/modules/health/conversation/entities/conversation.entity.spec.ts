@@ -42,21 +42,15 @@ describe('Conversation Entity', () => {
     });
 
     it('should reject names shorter than 3 characters', () => {
-      expect(() => createConversation('ab')).toThrow(
-        InvalidConversationNameError,
-      );
+      expect(() => createConversation('ab')).toThrow(InvalidConversationNameError);
     });
 
     it('should reject names longer than 50 characters', () => {
-      expect(() => createConversation('a'.repeat(51))).toThrow(
-        InvalidConversationNameError,
-      );
+      expect(() => createConversation('a'.repeat(51))).toThrow(InvalidConversationNameError);
     });
 
     it('should reject an empty name', () => {
-      expect(() => createConversation('   ')).toThrow(
-        InvalidConversationNameError,
-      );
+      expect(() => createConversation('   ')).toThrow(InvalidConversationNameError);
     });
 
     it('should reject an invalid createdAt date', () => {
@@ -85,9 +79,7 @@ describe('Conversation Entity', () => {
       const conversation = createConversation();
       const changedAt = new Date('2026-01-02T10:00:00.000Z');
 
-      expect(() => conversation.rename('ab', changedAt)).toThrow(
-        InvalidConversationNameError,
-      );
+      expect(() => conversation.rename('ab', changedAt)).toThrow(InvalidConversationNameError);
 
       expect(conversation.name).toBe('General');
       expect(conversation.updatedAt).toEqual(createdAt);
@@ -107,9 +99,9 @@ describe('Conversation Entity', () => {
       const conversation = createConversation();
       const earlierDate = new Date('2025-12-31T10:00:00.000Z');
 
-      expect(() =>
-        conversation.rename('Engineering', earlierDate),
-      ).toThrow(InvalidConversationDateError);
+      expect(() => conversation.rename('Engineering', earlierDate)).toThrow(
+        InvalidConversationDateError,
+      );
 
       expect(conversation.name).toBe('General');
       expect(conversation.updatedAt).toEqual(createdAt);
@@ -118,9 +110,9 @@ describe('Conversation Entity', () => {
     it('should reject an invalid changedAt date', () => {
       const conversation = createConversation();
 
-      expect(() =>
-        conversation.rename('Engineering', new Date('invalid')),
-      ).toThrow(InvalidConversationDateError);
+      expect(() => conversation.rename('Engineering', new Date('invalid'))).toThrow(
+        InvalidConversationDateError,
+      );
 
       expect(conversation.name).toBe('General');
       expect(conversation.updatedAt).toEqual(createdAt);

@@ -1,11 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  NotFoundException,
-  Param,
-  Post,
-} from '@nestjs/common';
+import { Body, Controller, Get, NotFoundException, Param, Post } from '@nestjs/common';
 
 import { CreateConversationUseCase } from '../../application/use-cases/create-conversation.use-case';
 import { DeleteConversationUseCase } from '../../application/use-cases/delete-conversation.use-case';
@@ -47,5 +40,4 @@ export class ConversationsController {
       createdAt: conversation.createdAt,
     };
   }
-
 }
