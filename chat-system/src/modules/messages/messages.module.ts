@@ -11,9 +11,10 @@ import { MESSAGE_REPOSITORY } from './application/tokens/message-repository.toke
 import { InMemoryMessageRepository } from './infrastructure/repositories/in-memory-message.repository';
 import { ConversationMessagesController } from './presentation/controllers/conversation-messages.controller';
 import { MessagesController } from './presentation/controllers/messages.controller';
+import { AuthModule } from '../auth/auth.module';
 
 @Module({
-  imports: [ConversationsModule],
+  imports: [ConversationsModule, AuthModule],
   controllers: [MessagesController, ConversationMessagesController],
   providers: [
     CreateMessageUseCase,
