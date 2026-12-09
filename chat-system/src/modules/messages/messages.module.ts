@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 
+import { AuthModule } from '../auth/auth.module';
 import { ConversationsModule } from '../conversations/conversations.module';
+
 import { CreateMessageUseCase } from './application/use-cases/create-message.use-case';
 import { DeleteMessageUseCase } from './application/use-cases/delete-message.use-case';
 import { DeleteMessagesByConversationUseCase } from './application/use-cases/delete-messages-by-conversation.use-case';
@@ -8,10 +10,12 @@ import { GetConversationMessagesUseCase } from './application/use-cases/get-conv
 import { GetMessageByIdUseCase } from './application/use-cases/get-message-by-id.use-case';
 import { UpdateMessageUseCase } from './application/use-cases/update-message.use-case';
 import { MESSAGE_REPOSITORY } from './application/tokens/message-repository.token';
+
 import { InMemoryMessageRepository } from './infrastructure/repositories/in-memory-message.repository';
+
 import { ConversationMessagesController } from './presentation/controllers/conversation-messages.controller';
 import { MessagesController } from './presentation/controllers/messages.controller';
-import { AuthModule } from '../auth/auth.module';
+import { ConversationParticipantGuard } from './presentation/guards/conversation-participant.guard';
 
 @Module({
   imports: [ConversationsModule, AuthModule],
@@ -23,6 +27,7 @@ import { AuthModule } from '../auth/auth.module';
     UpdateMessageUseCase,
     DeleteMessageUseCase,
     DeleteMessagesByConversationUseCase,
+    ConversationParticipantGuard,
     {
       provide: MESSAGE_REPOSITORY,
       useClass: InMemoryMessageRepository,

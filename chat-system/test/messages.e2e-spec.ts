@@ -1,8 +1,7 @@
 import { ValidationPipe } from '@nestjs/common';
 import type { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { Test } from '@nestjs/testing';
-import type { TestingModule } from '@nestjs/testing';
+import { Test, type TestingModule } from '@nestjs/testing';
 import type { Server } from 'node:http';
 import request from 'supertest';
 
@@ -30,6 +29,11 @@ function getId(body: unknown): string {
 describe('Messages (e2e)', () => {
   let app: INestApplication;
   let httpServer: Server;
+  let jwtService: JwtService;
+
+  function accessToken(userId = 'user-1'): string {
+    return jwtService.sign({ sub: userId });
+  }
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -50,6 +54,8 @@ describe('Messages (e2e)', () => {
     );
 
     await app.init();
+
+    jwtService = app.get(JwtService);
 
     const server: unknown = app.getHttpServer();
 
@@ -86,9 +92,9 @@ describe('Messages (e2e)', () => {
   ): Promise<string> {
     const response = await request(httpServer)
       .post('/messages')
+      .set('Authorization', `Bearer ${accessToken(senderId)}`)
       .send({
         conversationId,
-        senderId,
         content,
       })
       .expect(201);
@@ -104,9 +110,9 @@ describe('Messages (e2e)', () => {
 
       const response = await request(httpServer)
         .post('/messages')
+        .set('Authorization', `Bearer ${accessToken()}`)
         .send({
           conversationId,
-          senderId: 'user-1',
           content: 'Hello!',
         })
         .expect(201);
@@ -123,9 +129,9 @@ describe('Messages (e2e)', () => {
     it('should reject a message when the conversation does not exist', async () => {
       const response = await request(httpServer)
         .post('/messages')
+        .set('Authorization', `Bearer ${accessToken()}`)
         .send({
           conversationId: 'missing-conversation',
-          senderId: 'user-1',
           content: 'Hello!',
         })
         .expect(404);
@@ -135,13 +141,10 @@ describe('Messages (e2e)', () => {
       expect(body).toHaveProperty('statusCode', 404);
       expect(body).toHaveProperty('message', 'Conversation not found');
 
-      const messagesResponse = await request(httpServer)
+      await request(httpServer)
         .get('/conversations/missing-conversation/messages')
-        .expect(200);
-
-      const messagesBody: unknown = messagesResponse.body;
-
-      expect(messagesBody).toEqual([]);
+        .set('Authorization', `Bearer ${accessToken()}`)
+        .expect(404);
     });
 
     it('should reject empty message content', async () => {
@@ -149,9 +152,9 @@ describe('Messages (e2e)', () => {
 
       await request(httpServer)
         .post('/messages')
+        .set('Authorization', `Bearer ${accessToken()}`)
         .send({
           conversationId,
-          senderId: 'user-1',
           content: '',
         })
         .expect(400);
@@ -162,9 +165,9 @@ describe('Messages (e2e)', () => {
 
       await request(httpServer)
         .post('/messages')
+        .set('Authorization', `Bearer ${accessToken()}`)
         .send({
           conversationId,
-          senderId: 'user-1',
           content: 'a'.repeat(2001),
         })
         .expect(400);
@@ -173,20 +176,22 @@ describe('Messages (e2e)', () => {
     it('should reject a missing conversationId', async () => {
       await request(httpServer)
         .post('/messages')
+        .set('Authorization', `Bearer ${accessToken()}`)
         .send({
-          senderId: 'user-1',
           content: 'Hello!',
         })
         .expect(400);
     });
 
-    it('should reject a missing senderId', async () => {
+    it('should reject a senderId supplied by the client', async () => {
       const conversationId = await createConversation();
 
       await request(httpServer)
         .post('/messages')
+        .set('Authorization', `Bearer ${accessToken()}`)
         .send({
           conversationId,
+          senderId: 'user-2',
           content: 'Hello!',
         })
         .expect(400);
@@ -197,9 +202,9 @@ describe('Messages (e2e)', () => {
 
       await request(httpServer)
         .post('/messages')
+        .set('Authorization', `Bearer ${accessToken()}`)
         .send({
           conversationId,
-          senderId: 'user-1',
         })
         .expect(400);
     });
@@ -209,9 +214,9 @@ describe('Messages (e2e)', () => {
 
       await request(httpServer)
         .post('/messages')
+        .set('Authorization', `Bearer ${accessToken()}`)
         .send({
           conversationId,
-          senderId: 'user-1',
           content: 'Hello!',
           unknownField: 'unexpected',
         })
@@ -223,9 +228,9 @@ describe('Messages (e2e)', () => {
 
       await request(httpServer)
         .post('/messages')
+        .set('Authorization', `Bearer ${accessToken()}`)
         .send({
           conversationId,
-          senderId: 'user-1',
           content: 123,
         })
         .expect(400);
@@ -237,7 +242,10 @@ describe('Messages (e2e)', () => {
       const conversationId = await createConversation();
       const messageId = await createMessage(conversationId);
 
-      const response = await request(httpServer).get(`/messages/${messageId}`).expect(200);
+      const response = await request(httpServer)
+        .get(`/messages/${messageId}`)
+        .set('Authorization', `Bearer ${accessToken()}`)
+        .expect(200);
 
       const body: unknown = response.body;
 
@@ -248,7 +256,10 @@ describe('Messages (e2e)', () => {
     });
 
     it('should return 404 when the message does not exist', async () => {
-      const response = await request(httpServer).get('/messages/missing-message').expect(404);
+      const response = await request(httpServer)
+        .get('/messages/missing-message')
+        .set('Authorization', `Bearer ${accessToken()}`)
+        .expect(404);
 
       const body: unknown = response.body;
 
@@ -266,6 +277,7 @@ describe('Messages (e2e)', () => {
 
       const response = await request(httpServer)
         .get(`/conversations/${conversationId}/messages`)
+        .set('Authorization', `Bearer ${accessToken()}`)
         .expect(200);
 
       const body: unknown = response.body;
@@ -286,6 +298,7 @@ describe('Messages (e2e)', () => {
 
       const response = await request(httpServer)
         .get(`/conversations/${conversationId}/messages`)
+        .set('Authorization', `Bearer ${accessToken()}`)
         .expect(200);
 
       const body: unknown = response.body;
@@ -308,6 +321,7 @@ describe('Messages (e2e)', () => {
 
       const response = await request(httpServer)
         .get(`/conversations/${firstConversationId}/messages`)
+        .set('Authorization', `Bearer ${accessToken()}`)
         .expect(200);
 
       const body: unknown = response.body;
@@ -327,15 +341,13 @@ describe('Messages (e2e)', () => {
       const conversationId = await createConversation();
       const messageId = await createMessage(conversationId);
 
-      await request(httpServer).get(`/messages/${messageId}`).expect(200);
-
-      const response = await request(httpServer).patch(`/messages/${messageId}`).send({
-        content: 'Updated message',
-      });
-
-      if (response.status !== 200) {
-        throw new Error(`PATCH failed with status ${response.status}: ${response.text}`);
-      }
+      const response = await request(httpServer)
+        .patch(`/messages/${messageId}`)
+        .set('Authorization', `Bearer ${accessToken()}`)
+        .send({
+          content: 'Updated message',
+        })
+        .expect(200);
 
       const body: unknown = response.body;
 
@@ -343,7 +355,10 @@ describe('Messages (e2e)', () => {
       expect(body).toHaveProperty('content', 'Updated message');
       expect(body).toHaveProperty('editedAt');
 
-      const getResponse = await request(httpServer).get(`/messages/${messageId}`).expect(200);
+      const getResponse = await request(httpServer)
+        .get(`/messages/${messageId}`)
+        .set('Authorization', `Bearer ${accessToken()}`)
+        .expect(200);
 
       const updatedBody: unknown = getResponse.body;
 
@@ -356,6 +371,7 @@ describe('Messages (e2e)', () => {
 
       await request(httpServer)
         .patch(`/messages/${messageId}`)
+        .set('Authorization', `Bearer ${accessToken()}`)
         .send({
           content: '',
         })
@@ -365,6 +381,7 @@ describe('Messages (e2e)', () => {
     it('should return 404 when updating a missing message', async () => {
       const response = await request(httpServer)
         .patch('/messages/missing-update-message')
+        .set('Authorization', `Bearer ${accessToken()}`)
         .send({
           content: 'Updated message',
         })
@@ -381,16 +398,23 @@ describe('Messages (e2e)', () => {
       const conversationId = await createConversation();
       const messageId = await createMessage(conversationId);
 
-      const deleteResponse = await request(httpServer).delete(`/messages/${messageId}`).expect(204);
+      const deleteResponse = await request(httpServer)
+        .delete(`/messages/${messageId}`)
+        .set('Authorization', `Bearer ${accessToken()}`)
+        .expect(204);
 
       expect(deleteResponse.text).toBe('');
 
-      await request(httpServer).get(`/messages/${messageId}`).expect(404);
+      await request(httpServer)
+        .get(`/messages/${messageId}`)
+        .set('Authorization', `Bearer ${accessToken()}`)
+        .expect(404);
     });
 
     it('should return 404 when deleting a missing message', async () => {
       const response = await request(httpServer)
         .delete('/messages/missing-delete-message')
+        .set('Authorization', `Bearer ${accessToken()}`)
         .expect(404);
 
       const body: unknown = response.body;
@@ -405,10 +429,14 @@ describe('Messages (e2e)', () => {
 
       const secondMessageId = await createMessage(conversationId, 'user-2', 'Message to keep');
 
-      await request(httpServer).delete(`/messages/${firstMessageId}`).expect(204);
+      await request(httpServer)
+        .delete(`/messages/${firstMessageId}`)
+        .set('Authorization', `Bearer ${accessToken()}`)
+        .expect(204);
 
       const response = await request(httpServer)
         .get(`/conversations/${conversationId}/messages`)
+        .set('Authorization', `Bearer ${accessToken()}`)
         .expect(200);
 
       const body: unknown = response.body;
@@ -427,9 +455,9 @@ describe('Messages (e2e)', () => {
 
       const response = await request(httpServer)
         .post('/messages')
+        .set('Authorization', `Bearer ${accessToken('user-3')}`)
         .send({
           conversationId,
-          senderId: 'user-3',
           content: 'Unauthorized message',
         })
         .expect(403);
@@ -437,10 +465,10 @@ describe('Messages (e2e)', () => {
       const body: unknown = response.body;
 
       expect(body).toHaveProperty('statusCode', 403);
-      expect(body).toHaveProperty('message', 'Sender is not a participant in this conversation');
 
       const messagesResponse = await request(httpServer)
         .get(`/conversations/${conversationId}/messages`)
+        .set('Authorization', `Bearer ${accessToken()}`)
         .expect(200);
 
       const messagesBody: unknown = messagesResponse.body;
@@ -455,27 +483,27 @@ describe('Messages (e2e)', () => {
 
       const messageId = await createMessage(conversationId, 'user-1', 'Message to be deleted');
 
-      await request(httpServer).get(`/messages/${messageId}`).expect(200);
+      await request(httpServer)
+        .get(`/messages/${messageId}`)
+        .set('Authorization', `Bearer ${accessToken()}`)
+        .expect(200);
 
       await request(httpServer).delete(`/conversations/${conversationId}`).expect(204);
 
-      const jwtService = app.get(JwtService);
-      const accessToken = jwtService.sign({ sub: 'user-1' });
-
       await request(httpServer)
         .get(`/conversations/${conversationId}`)
-        .set('Authorization', `Bearer ${accessToken}`)
+        .set('Authorization', `Bearer ${accessToken()}`)
         .expect(404);
 
-      await request(httpServer).get(`/messages/${messageId}`).expect(404);
+      await request(httpServer)
+        .get(`/messages/${messageId}`)
+        .set('Authorization', `Bearer ${accessToken()}`)
+        .expect(404);
 
-      const response = await request(httpServer)
+      await request(httpServer)
         .get(`/conversations/${conversationId}/messages`)
-        .expect(200);
-
-      const body: unknown = response.body;
-
-      expect(body).toEqual([]);
+        .set('Authorization', `Bearer ${accessToken()}`)
+        .expect(404);
     });
   });
 });

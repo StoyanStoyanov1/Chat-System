@@ -1,13 +1,16 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import { Controller, Get, Param, UseGuards } from '@nestjs/common';
 
+import { JwtAuthGuard } from '../../../auth/presentation/guards/jwt-auth.guard';
 import { GetConversationMessagesUseCase } from '../../application/use-cases/get-conversation-messages.use-case';
+import { ConversationParticipantGuard } from '../guards/conversation-participant.guard';
 
-@Controller('conversations/:conversationId/messages')
+@Controller('conversations')
 export class ConversationMessagesController {
   constructor(private readonly getConversationMessagesUseCase: GetConversationMessagesUseCase) {}
 
-  @Get()
-  async findAll(@Param('conversationId') conversationId: string) {
+  @Get(':conversationId/messages')
+  @UseGuards(JwtAuthGuard, ConversationParticipantGuard)
+  async findByConversation(@Param('conversationId') conversationId: string) {
     const messages = await this.getConversationMessagesUseCase.execute(conversationId);
 
     return messages.map((message) => ({
@@ -16,6 +19,7 @@ export class ConversationMessagesController {
       senderId: message.senderId,
       content: message.content,
       createdAt: message.createdAt,
+      editedAt: message.editedAt,
     }));
   }
 }
