@@ -1,5 +1,6 @@
 import { ValidationPipe } from '@nestjs/common';
 import type { INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import type { TestingModule } from '@nestjs/testing';
 import type { Server } from 'node:http';
@@ -60,7 +61,9 @@ describe('Messages (e2e)', () => {
   });
 
   afterAll(async () => {
-    await app.close();
+    if (app) {
+      await app.close();
+    }
   });
 
   async function createConversation(
@@ -292,6 +295,7 @@ describe('Messages (e2e)', () => {
 
     it('should exclude messages from other conversations', async () => {
       const firstConversationId = await createConversation();
+
       const secondConversationId = await createConversation(['user-3', 'user-4']);
 
       const firstMessageId = await createMessage(
@@ -417,6 +421,7 @@ describe('Messages (e2e)', () => {
       expect(body[0]).toHaveProperty('id', secondMessageId);
       expect(body[0]).toHaveProperty('content', 'Message to keep');
     });
+
     it('should reject a sender who is not a conversation participant', async () => {
       const conversationId = await createConversation(['user-1', 'user-2']);
 
@@ -454,7 +459,13 @@ describe('Messages (e2e)', () => {
 
       await request(httpServer).delete(`/conversations/${conversationId}`).expect(204);
 
-      await request(httpServer).get(`/conversations/${conversationId}`).expect(404);
+      const jwtService = app.get(JwtService);
+      const accessToken = jwtService.sign({ sub: 'user-1' });
+
+      await request(httpServer)
+        .get(`/conversations/${conversationId}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .expect(404);
 
       await request(httpServer).get(`/messages/${messageId}`).expect(404);
 

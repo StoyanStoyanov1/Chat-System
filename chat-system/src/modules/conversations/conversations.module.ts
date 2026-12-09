@@ -8,19 +8,28 @@ import { InMemoryConversationRepository } from './infrastructure/repositories/in
 import { ConversationsController } from './presentation/controllers/conversations.controller';
 import { UserConversationsController } from './presentation/controllers/user-conversations.controller';
 import { DeleteConversationUseCase } from './application/use-cases/delete-conversation.use-case';
+import { ConversationAccessPolicy } from './application/policies/conversation-access.policy';
+import { AuthModule } from '../auth/auth.module';
 
 @Module({
+  imports: [AuthModule],
   controllers: [ConversationsController, UserConversationsController],
   providers: [
     CreateConversationUseCase,
     GetConversationByIdUseCase,
     GetUserConversationsUseCase,
     DeleteConversationUseCase,
+    ConversationAccessPolicy,
     {
       provide: CONVERSATION_REPOSITORY,
       useClass: InMemoryConversationRepository,
     },
   ],
-  exports: [CreateConversationUseCase, GetConversationByIdUseCase, DeleteConversationUseCase],
+  exports: [
+    CreateConversationUseCase,
+    GetConversationByIdUseCase,
+    DeleteConversationUseCase,
+    ConversationAccessPolicy,
+  ],
 })
 export class ConversationsModule {}
