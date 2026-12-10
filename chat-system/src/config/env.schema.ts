@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { isValidOrigin, parseCorsOrigins } from '../shared/presentation/http/cors-origins';
+
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
@@ -7,6 +9,14 @@ export const envSchema = z
     DATABASE_URL: z.url(),
     TEST_DATABASE_URL: z.url().optional(),
     JWT_SECRET: z.string().min(32),
+    CORS_ORIGINS: z
+      .string()
+      .default('')
+      .transform(parseCorsOrigins)
+      .refine((origins) => origins.every(isValidOrigin), {
+        message:
+          'CORS_ORIGINS must be a comma-separated list of origins like http://localhost:3000',
+      }),
     THROTTLE_TTL_MS: z.coerce.number().int().min(1000).default(60_000),
     THROTTLE_LIMIT: z.coerce.number().int().min(1).default(100),
     THROTTLE_AUTH_LIMIT: z.coerce.number().int().min(1).default(5),

@@ -1,21 +1,31 @@
 import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
+import type { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import { getOptionsToken } from '@nestjs/throttler';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 
 import { AppModule } from '../src/app.module';
+import type { Env } from '../src/config/env.schema';
+import { createThrottlerOptions } from '../src/shared/presentation/throttling/throttler-options.factory';
 import { createTestUser } from './helpers/create-test-user';
 import { resetDatabase } from './helpers/reset-database';
 
-const THROTTLE_KEYS = ['THROTTLE_LIMIT', 'THROTTLE_AUTH_LIMIT', 'THROTTLE_MESSAGES_LIMIT'] as const;
+type Limits = {
+  THROTTLE_LIMIT: number;
+  THROTTLE_AUTH_LIMIT: number;
+  THROTTLE_MESSAGES_LIMIT: number;
+};
 
-async function createApp(limits: Record<(typeof THROTTLE_KEYS)[number], number>) {
-  for (const key of THROTTLE_KEYS) {
-    process.env[key] = String(limits[key]);
-  }
+async function createApp(limits: Limits): Promise<INestApplication> {
+  const values: Record<string, number> = { THROTTLE_TTL_MS: 60_000, ...limits };
+  const config = { get: (key: string) => values[key] } as unknown as ConfigService<Env, true>;
 
-  const moduleFixture = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  const moduleFixture = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(getOptionsToken())
+    .useValue(createThrottlerOptions(config))
+    .compile();
   const app = moduleFixture.createNestApplication();
 
   await app.init();
@@ -24,14 +34,6 @@ async function createApp(limits: Record<(typeof THROTTLE_KEYS)[number], number>)
 }
 
 describe('Throttling (e2e)', () => {
-  const originalValues = Object.fromEntries(THROTTLE_KEYS.map((key) => [key, process.env[key]]));
-
-  afterAll(() => {
-    for (const key of THROTTLE_KEYS) {
-      process.env[key] = originalValues[key];
-    }
-  });
-
   describe('auth endpoints', () => {
     let app: INestApplication;
     let httpServer: Server;

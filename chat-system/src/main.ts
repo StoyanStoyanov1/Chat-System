@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 
 import { AppModule } from './app.module';
 import type { Env } from './config/env.schema';
+import { configureSecurity } from './shared/presentation/http/configure-security';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
@@ -21,6 +22,8 @@ async function bootstrap(): Promise<void> {
   app.enableShutdownHooks();
 
   const config = app.get(ConfigService<Env, true>);
+
+  configureSecurity(app, config.get('CORS_ORIGINS', { infer: true }));
 
   await app.listen(config.get('PORT', { infer: true }), '127.0.0.1');
 }
