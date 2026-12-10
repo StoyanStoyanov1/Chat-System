@@ -1,5 +1,27 @@
 import type { Message } from '../../domain/entities/message.entity';
-import type { MessageRepository } from '../../domain/repositories/message.repository';
+import type {
+  MessageCursor,
+  MessagePage,
+  MessagePageQuery,
+  MessageRepository,
+} from '../../domain/repositories/message.repository';
+
+function compareNewestFirst(first: Message, second: Message): number {
+  const byDate = second.createdAt.getTime() - first.createdAt.getTime();
+
+  if (byDate !== 0) {
+    return byDate;
+  }
+
+  return second.id < first.id ? -1 : second.id > first.id ? 1 : 0;
+}
+
+function isOlderThan(message: Message, cursor: MessageCursor): boolean {
+  const messageTime = message.createdAt.getTime();
+  const cursorTime = cursor.createdAt.getTime();
+
+  return messageTime < cursorTime || (messageTime === cursorTime && message.id < cursor.id);
+}
 
 export class InMemoryMessageRepository implements MessageRepository {
   private readonly messages = new Map<string, Message>();
@@ -22,6 +44,22 @@ export class InMemoryMessageRepository implements MessageRepository {
     );
 
     return Promise.resolve(messages);
+  }
+
+  findPageByConversationId(conversationId: string, query: MessagePageQuery): Promise<MessagePage> {
+    const { before, limit } = query;
+
+    const newestFirst = Array.from(this.messages.values())
+      .filter((message) => message.conversationId === conversationId)
+      .sort(compareNewestFirst);
+
+    const candidates =
+      before === null ? newestFirst : newestFirst.filter((message) => isOlderThan(message, before));
+
+    return Promise.resolve({
+      items: candidates.slice(0, limit),
+      hasMore: candidates.length > limit,
+    });
   }
 
   deleteById(id: string): Promise<boolean> {

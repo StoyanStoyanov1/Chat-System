@@ -2,7 +2,11 @@ import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../../database/prisma.service';
 import { Message } from '../../domain/entities/message.entity';
-import type { MessageRepository } from '../../domain/repositories/message.repository';
+import type {
+  MessagePage,
+  MessagePageQuery,
+  MessageRepository,
+} from '../../domain/repositories/message.repository';
 
 @Injectable()
 export class PrismaMessageRepository implements MessageRepository {
@@ -41,6 +45,34 @@ export class PrismaMessageRepository implements MessageRepository {
     });
 
     return records.map((record) => this.toDomain(record));
+  }
+
+  async findPageByConversationId(
+    conversationId: string,
+    query: MessagePageQuery,
+  ): Promise<MessagePage> {
+    const { before } = query;
+
+    const records = await this.prisma.message.findMany({
+      where: {
+        conversationId,
+        ...(before === null
+          ? {}
+          : {
+              OR: [
+                { createdAt: { lt: before.createdAt } },
+                { createdAt: before.createdAt, id: { lt: before.id } },
+              ],
+            }),
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: query.limit + 1,
+    });
+
+    return {
+      items: records.slice(0, query.limit).map((record) => this.toDomain(record)),
+      hasMore: records.length > query.limit,
+    };
   }
 
   async deleteById(id: string): Promise<boolean> {

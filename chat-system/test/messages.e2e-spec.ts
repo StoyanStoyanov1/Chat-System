@@ -20,6 +20,19 @@ function isHttpServer(value: unknown): value is Server {
   );
 }
 
+function getItems(body: unknown): unknown[] {
+  if (
+    typeof body !== 'object' ||
+    body === null ||
+    !('items' in body) ||
+    !Array.isArray(body.items)
+  ) {
+    throw new Error('Expected response body to contain an items array');
+  }
+
+  return body.items as unknown[];
+}
+
 function getId(body: unknown): string {
   if (typeof body !== 'object' || body === null || !('id' in body) || typeof body.id !== 'string') {
     throw new Error('Expected response body to contain a string id');
@@ -290,17 +303,14 @@ describe('Messages (e2e)', () => {
         .set('Authorization', `Bearer ${accessToken()}`)
         .expect(200);
 
-      const body: unknown = response.body;
+      const items = getItems(response.body);
 
-      if (!Array.isArray(body)) {
-        throw new Error('Expected an array of messages');
-      }
-
-      expect(body).toHaveLength(2);
-      expect(body[0]).toHaveProperty('id', firstMessageId);
-      expect(body[0]).toHaveProperty('content', 'First message');
-      expect(body[1]).toHaveProperty('id', secondMessageId);
-      expect(body[1]).toHaveProperty('content', 'Second message');
+      expect(items).toHaveLength(2);
+      expect(items[0]).toHaveProperty('id', secondMessageId);
+      expect(items[0]).toHaveProperty('content', 'Second message');
+      expect(items[1]).toHaveProperty('id', firstMessageId);
+      expect(items[1]).toHaveProperty('content', 'First message');
+      expect(response.body).toHaveProperty('nextCursor', null);
     });
 
     it('should return an empty array when the conversation has no messages', async () => {
@@ -311,9 +321,7 @@ describe('Messages (e2e)', () => {
         .set('Authorization', `Bearer ${accessToken()}`)
         .expect(200);
 
-      const body: unknown = response.body;
-
-      expect(body).toEqual([]);
+      expect(response.body).toEqual({ items: [], nextCursor: null });
     });
 
     it('should exclude messages from other conversations', async () => {
@@ -334,15 +342,11 @@ describe('Messages (e2e)', () => {
         .set('Authorization', `Bearer ${accessToken()}`)
         .expect(200);
 
-      const body: unknown = response.body;
+      const items = getItems(response.body);
 
-      if (!Array.isArray(body)) {
-        throw new Error('Expected an array of messages');
-      }
-
-      expect(body).toHaveLength(1);
-      expect(body[0]).toHaveProperty('id', firstMessageId);
-      expect(body[0]).toHaveProperty('conversationId', firstConversationId);
+      expect(items).toHaveLength(1);
+      expect(items[0]).toHaveProperty('id', firstMessageId);
+      expect(items[0]).toHaveProperty('conversationId', firstConversationId);
     });
   });
 
@@ -449,15 +453,11 @@ describe('Messages (e2e)', () => {
         .set('Authorization', `Bearer ${accessToken()}`)
         .expect(200);
 
-      const body: unknown = response.body;
+      const items = getItems(response.body);
 
-      if (!Array.isArray(body)) {
-        throw new Error('Expected an array of messages');
-      }
-
-      expect(body).toHaveLength(1);
-      expect(body[0]).toHaveProperty('id', secondMessageId);
-      expect(body[0]).toHaveProperty('content', 'Message to keep');
+      expect(items).toHaveLength(1);
+      expect(items[0]).toHaveProperty('id', secondMessageId);
+      expect(items[0]).toHaveProperty('content', 'Message to keep');
     });
 
     it('should reject a sender who is not a conversation participant', async () => {
@@ -481,9 +481,7 @@ describe('Messages (e2e)', () => {
         .set('Authorization', `Bearer ${accessToken()}`)
         .expect(200);
 
-      const messagesBody: unknown = messagesResponse.body;
-
-      expect(messagesBody).toEqual([]);
+      expect(messagesResponse.body).toEqual({ items: [], nextCursor: null });
     });
   });
 

@@ -90,7 +90,7 @@ describe('Conversation Messages Authorization (e2e)', () => {
         .set('Authorization', `Bearer ${accessToken(firstUserId)}`)
         .expect(200);
 
-      expect(response.body).toEqual([]);
+      expect(response.body).toEqual({ items: [], nextCursor: null });
     });
 
     it('should allow the second participant', async () => {

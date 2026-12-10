@@ -87,4 +87,55 @@ describe('InMemoryMessageRepository', () => {
     expect(await repository.findById('message-1')).toBe(message1);
     expect(await repository.findById('message-2')).toBe(message2);
   });
+
+  describe('findPageByConversationId', () => {
+    const createAt = (id: string, isoDate: string): Message =>
+      Message.create({
+        id,
+        conversationId: 'conversation-1',
+        senderId: 'user-1',
+        content: 'Hello',
+        createdAt: new Date(isoDate),
+      });
+
+    it('should return messages newest first and mark that more exist', async () => {
+      await repository.save(createAt('message-1', '2026-01-01T10:00:00.000Z'));
+      await repository.save(createAt('message-2', '2026-01-01T10:00:01.000Z'));
+      await repository.save(createAt('message-3', '2026-01-01T10:00:02.000Z'));
+
+      const page = await repository.findPageByConversationId('conversation-1', {
+        limit: 2,
+        before: null,
+      });
+
+      expect(page.items.map((message) => message.id)).toEqual(['message-3', 'message-2']);
+      expect(page.hasMore).toBe(true);
+    });
+
+    it('should return only messages older than the cursor', async () => {
+      await repository.save(createAt('message-1', '2026-01-01T10:00:00.000Z'));
+      await repository.save(createAt('message-2', '2026-01-01T10:00:01.000Z'));
+      await repository.save(createAt('message-3', '2026-01-01T10:00:02.000Z'));
+
+      const page = await repository.findPageByConversationId('conversation-1', {
+        limit: 10,
+        before: { createdAt: new Date('2026-01-01T10:00:01.000Z'), id: 'message-2' },
+      });
+
+      expect(page.items.map((message) => message.id)).toEqual(['message-1']);
+      expect(page.hasMore).toBe(false);
+    });
+
+    it('should break ties on the same timestamp by id', async () => {
+      await repository.save(createAt('message-a', '2026-01-01T10:00:00.000Z'));
+      await repository.save(createAt('message-b', '2026-01-01T10:00:00.000Z'));
+
+      const page = await repository.findPageByConversationId('conversation-1', {
+        limit: 10,
+        before: { createdAt: new Date('2026-01-01T10:00:00.000Z'), id: 'message-b' },
+      });
+
+      expect(page.items.map((message) => message.id)).toEqual(['message-a']);
+    });
+  });
 });
