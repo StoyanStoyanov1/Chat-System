@@ -4,7 +4,7 @@ import { CreateConversationUseCase } from './application/use-cases/create-conver
 import { GetConversationByIdUseCase } from './application/use-cases/get-conversation-by-id.use-case';
 import { GetUserConversationsUseCase } from './application/use-cases/get-user-conversations.use-case';
 import { CONVERSATION_REPOSITORY } from './application/tokens/conversation-repository.token';
-import { InMemoryConversationRepository } from './infrastructure/repositories/in-memory-conversation.repository';
+import { PrismaConversationRepository } from './infrastructure/repositories/prisma-conversation.repository';
 import { ConversationsController } from './presentation/controllers/conversations.controller';
 import { UserConversationsController } from './presentation/controllers/user-conversations.controller';
 import { DeleteConversationUseCase } from './application/use-cases/delete-conversation.use-case';
@@ -22,7 +22,7 @@ import { AuthModule } from '../auth/auth.module';
     ConversationAccessPolicy,
     {
       provide: CONVERSATION_REPOSITORY,
-      useClass: InMemoryConversationRepository,
+      useClass: PrismaConversationRepository,
     },
   ],
   exports: [

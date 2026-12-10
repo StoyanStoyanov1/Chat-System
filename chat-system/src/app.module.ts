@@ -8,6 +8,7 @@ import { MessagesModule } from './modules/messages/messages.module';
 import { ConversationsModule } from './modules/conversations/conversations.module';
 import { ChatOperationsModule } from './modules/chat-operations/chat-operations.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { exceptionFilterProviders } from './shared/presentation/filters/exception-filter.providers';
 
 @Module({
   imports: [
@@ -24,5 +25,6 @@ import { AuthModule } from './modules/auth/auth.module';
     UsersModule,
     AuthModule,
   ],
+  providers: [...exceptionFilterProviders],
 })
 export class AppModule {}

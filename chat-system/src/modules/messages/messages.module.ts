@@ -11,7 +11,7 @@ import { GetMessageByIdUseCase } from './application/use-cases/get-message-by-id
 import { UpdateMessageUseCase } from './application/use-cases/update-message.use-case';
 import { MESSAGE_REPOSITORY } from './application/tokens/message-repository.token';
 
-import { InMemoryMessageRepository } from './infrastructure/repositories/in-memory-message.repository';
+import { PrismaMessageRepository } from './infrastructure/repositories/prisma-message.repository';
 
 import { ConversationMessagesController } from './presentation/controllers/conversation-messages.controller';
 import { MessagesController } from './presentation/controllers/messages.controller';
@@ -30,7 +30,7 @@ import { ConversationParticipantGuard } from './presentation/guards/conversation
     ConversationParticipantGuard,
     {
       provide: MESSAGE_REPOSITORY,
-      useClass: InMemoryMessageRepository,
+      useClass: PrismaMessageRepository,
     },
   ],
   exports: [DeleteMessagesByConversationUseCase],

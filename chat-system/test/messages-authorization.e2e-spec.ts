@@ -6,6 +6,7 @@ import type { Server } from 'node:http';
 import request from 'supertest';
 
 import { AppModule } from '../src/app.module';
+import { createTestUser } from './helpers/create-test-user';
 import { resetDatabase } from './helpers/reset-database';
 
 function getId(body: unknown): string {
@@ -21,9 +22,9 @@ describe('Messages Authorization (e2e)', () => {
   let httpServer: Server;
   let jwtService: JwtService;
 
-  const firstUserId = 'user-1';
-  const secondUserId = 'user-2';
-  const outsiderId = 'user-3';
+  let firstUserId: string;
+  let secondUserId: string;
+  let outsiderId: string;
 
   function accessToken(userId: string): string {
     return jwtService.sign({ sub: userId });
@@ -81,6 +82,10 @@ describe('Messages Authorization (e2e)', () => {
 
     await app.init();
     await resetDatabase(app);
+
+    firstUserId = (await createTestUser(app)).id;
+    secondUserId = (await createTestUser(app)).id;
+    outsiderId = (await createTestUser(app)).id;
 
     httpServer = app.getHttpServer() as Server;
     jwtService = app.get(JwtService);

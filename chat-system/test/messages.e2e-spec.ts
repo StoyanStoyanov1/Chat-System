@@ -6,6 +6,7 @@ import type { Server } from 'node:http';
 import request from 'supertest';
 
 import { AppModule } from '../src/app.module';
+import { createTestUser } from './helpers/create-test-user';
 import { resetDatabase } from './helpers/reset-database';
 
 function isHttpServer(value: unknown): value is Server {
@@ -31,8 +32,12 @@ describe('Messages (e2e)', () => {
   let app: INestApplication;
   let httpServer: Server;
   let jwtService: JwtService;
+  let user1: string;
+  let user2: string;
+  let user3: string;
+  let user4: string;
 
-  function accessToken(userId = 'user-1'): string {
+  function accessToken(userId = user1): string {
     return jwtService.sign({ sub: userId });
   }
 
@@ -57,6 +62,11 @@ describe('Messages (e2e)', () => {
     await app.init();
     await resetDatabase(app);
 
+    user1 = (await createTestUser(app)).id;
+    user2 = (await createTestUser(app)).id;
+    user3 = (await createTestUser(app)).id;
+    user4 = (await createTestUser(app)).id;
+
     jwtService = app.get(JwtService);
 
     const server: unknown = app.getHttpServer();
@@ -74,9 +84,7 @@ describe('Messages (e2e)', () => {
     }
   });
 
-  async function createConversation(
-    participantIds: string[] = ['user-1', 'user-2'],
-  ): Promise<string> {
+  async function createConversation(participantIds: string[] = [user1, user2]): Promise<string> {
     const response = await request(httpServer)
       .post('/conversations')
       .send({ participantIds })
@@ -89,7 +97,7 @@ describe('Messages (e2e)', () => {
 
   async function createMessage(
     conversationId: string,
-    senderId = 'user-1',
+    senderId = user1,
     content = 'Hello!',
   ): Promise<string> {
     const response = await request(httpServer)
@@ -123,7 +131,7 @@ describe('Messages (e2e)', () => {
 
       expect(body).toHaveProperty('id');
       expect(body).toHaveProperty('conversationId', conversationId);
-      expect(body).toHaveProperty('senderId', 'user-1');
+      expect(body).toHaveProperty('senderId', user1);
       expect(body).toHaveProperty('content', 'Hello!');
       expect(body).toHaveProperty('createdAt');
     });
@@ -193,7 +201,7 @@ describe('Messages (e2e)', () => {
         .set('Authorization', `Bearer ${accessToken()}`)
         .send({
           conversationId,
-          senderId: 'user-2',
+          senderId: user2,
           content: 'Hello!',
         })
         .expect(400);
@@ -253,7 +261,7 @@ describe('Messages (e2e)', () => {
 
       expect(body).toHaveProperty('id', messageId);
       expect(body).toHaveProperty('conversationId', conversationId);
-      expect(body).toHaveProperty('senderId', 'user-1');
+      expect(body).toHaveProperty('senderId', user1);
       expect(body).toHaveProperty('content', 'Hello!');
     });
 
@@ -273,9 +281,9 @@ describe('Messages (e2e)', () => {
     it('should return all messages for a conversation', async () => {
       const conversationId = await createConversation();
 
-      const firstMessageId = await createMessage(conversationId, 'user-1', 'First message');
+      const firstMessageId = await createMessage(conversationId, user1, 'First message');
 
-      const secondMessageId = await createMessage(conversationId, 'user-2', 'Second message');
+      const secondMessageId = await createMessage(conversationId, user2, 'Second message');
 
       const response = await request(httpServer)
         .get(`/conversations/${conversationId}/messages`)
@@ -311,15 +319,15 @@ describe('Messages (e2e)', () => {
     it('should exclude messages from other conversations', async () => {
       const firstConversationId = await createConversation();
 
-      const secondConversationId = await createConversation(['user-3', 'user-4']);
+      const secondConversationId = await createConversation([user3, user4]);
 
       const firstMessageId = await createMessage(
         firstConversationId,
-        'user-1',
+        user1,
         'First conversation message',
       );
 
-      await createMessage(secondConversationId, 'user-3', 'Second conversation message');
+      await createMessage(secondConversationId, user3, 'Second conversation message');
 
       const response = await request(httpServer)
         .get(`/conversations/${firstConversationId}/messages`)
@@ -427,9 +435,9 @@ describe('Messages (e2e)', () => {
     it('should remove a deleted message from conversation results', async () => {
       const conversationId = await createConversation();
 
-      const firstMessageId = await createMessage(conversationId, 'user-1', 'Message to delete');
+      const firstMessageId = await createMessage(conversationId, user1, 'Message to delete');
 
-      const secondMessageId = await createMessage(conversationId, 'user-2', 'Message to keep');
+      const secondMessageId = await createMessage(conversationId, user2, 'Message to keep');
 
       await request(httpServer)
         .delete(`/messages/${firstMessageId}`)
@@ -453,11 +461,11 @@ describe('Messages (e2e)', () => {
     });
 
     it('should reject a sender who is not a conversation participant', async () => {
-      const conversationId = await createConversation(['user-1', 'user-2']);
+      const conversationId = await createConversation([user1, user2]);
 
       const response = await request(httpServer)
         .post('/messages')
-        .set('Authorization', `Bearer ${accessToken('user-3')}`)
+        .set('Authorization', `Bearer ${accessToken(user3)}`)
         .send({
           conversationId,
           content: 'Unauthorized message',
@@ -483,7 +491,7 @@ describe('Messages (e2e)', () => {
     it('should delete conversation messages when the conversation is deleted', async () => {
       const conversationId = await createConversation();
 
-      const messageId = await createMessage(conversationId, 'user-1', 'Message to be deleted');
+      const messageId = await createMessage(conversationId, user1, 'Message to be deleted');
 
       await request(httpServer)
         .get(`/messages/${messageId}`)
