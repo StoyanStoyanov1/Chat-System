@@ -8,6 +8,7 @@ import {
   UseGuards,
   ValidationPipe,
 } from '@nestjs/common';
+import { ThrottlePolicy } from '../../../../shared/presentation/throttling/throttle-policy';
 import { GetUserByIdUseCase } from '../../../users/application/use-cases/get-user-by-id.use-case';
 import { LoginUseCase } from '../../application/use-cases/login.use-case';
 import { RegisterUseCase } from '../../application/use-cases/register.use-case';
@@ -25,6 +26,7 @@ export class AuthController {
   ) {}
 
   @Post('register')
+  @ThrottlePolicy('auth')
   async register(
     @Body(
       new ValidationPipe({
@@ -41,6 +43,7 @@ export class AuthController {
   }
 
   @Post('login')
+  @ThrottlePolicy('auth')
   async login(
     @Body(
       new ValidationPipe({

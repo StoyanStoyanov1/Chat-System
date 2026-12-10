@@ -12,6 +12,9 @@ import {
   UseGuards,
 } from '@nestjs/common';
 
+import { ThrottlerGuard } from '@nestjs/throttler';
+
+import { ThrottlePolicy } from '../../../../shared/presentation/throttling/throttle-policy';
 import { ConversationAccessPolicy } from '../../../conversations/application/policies/conversation-access.policy';
 import { CurrentUserId } from '../../../auth/presentation/decorators/current-user-id.decorator';
 import { JwtAuthGuard } from '../../../auth/presentation/guards/jwt-auth.guard';
@@ -23,7 +26,7 @@ import { CreateMessageDto } from '../dto/create-message.dto';
 import { UpdateMessageDto } from '../dto/update-message.dto';
 
 @Controller('messages')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, ThrottlerGuard)
 export class MessagesController {
   constructor(
     private readonly createMessageUseCase: CreateMessageUseCase,
@@ -34,6 +37,7 @@ export class MessagesController {
   ) {}
 
   @Post()
+  @ThrottlePolicy('messages')
   async create(@Body() dto: CreateMessageDto, @CurrentUserId() senderId: string) {
     const message = await this.createMessageUseCase.execute({
       conversationId: dto.conversationId,

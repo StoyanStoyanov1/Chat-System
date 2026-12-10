@@ -4,11 +4,14 @@ import { GetConversationByIdUseCase } from '../../../conversations/application/u
 import { Conversation } from '../../../conversations/domain/entities/conversation.entity';
 import { InMemoryConversationRepository } from '../../../conversations/infrastructure/repositories/in-memory-conversation.repository';
 import { InMemoryMessageRepository } from '../../infrastructure/repositories/in-memory-message.repository';
+import { InMemoryEventPublisher } from '../../../../shared/infrastructure/events/in-memory-event-publisher';
+import { MessageCreatedEvent } from '../../domain/events/message-created.event';
 import { CreateMessageUseCase } from './create-message.use-case';
 
 describe('CreateMessageUseCase', () => {
   let repository: InMemoryMessageRepository;
   let conversationRepository: InMemoryConversationRepository;
+  let publisher: InMemoryEventPublisher;
   let useCase: CreateMessageUseCase;
 
   beforeEach(() => {
@@ -17,7 +20,9 @@ describe('CreateMessageUseCase', () => {
 
     const getConversationByIdUseCase = new GetConversationByIdUseCase(conversationRepository);
 
-    useCase = new CreateMessageUseCase(repository, getConversationByIdUseCase);
+    publisher = new InMemoryEventPublisher();
+
+    useCase = new CreateMessageUseCase(repository, getConversationByIdUseCase, publisher);
   });
 
   async function createConversation(conversationId: string): Promise<void> {
@@ -49,6 +54,38 @@ describe('CreateMessageUseCase', () => {
 
     expect(savedMessage).not.toBeNull();
     expect(savedMessage?.id).toBe(message.id);
+  });
+
+  it('should publish a MessageCreatedEvent after saving', async () => {
+    await createConversation('conversation-1');
+
+    const message = await useCase.execute({
+      conversationId: 'conversation-1',
+      senderId: 'user-1',
+      content: 'Hello!',
+    });
+
+    expect(publisher.published).toHaveLength(1);
+    expect(publisher.published[0]).toBeInstanceOf(MessageCreatedEvent);
+    expect(publisher.published[0]).toMatchObject({ name: 'message.created', message });
+  });
+
+  it('should not publish an event when the message is rejected', async () => {
+    await expect(
+      useCase.execute({
+        conversationId: 'missing-conversation',
+        senderId: 'user-1',
+        content: 'Hello!',
+      }),
+    ).rejects.toThrow(NotFoundException);
+
+    await createConversation('conversation-1');
+
+    await expect(
+      useCase.execute({ conversationId: 'conversation-1', senderId: 'user-1', content: '' }),
+    ).rejects.toThrow();
+
+    expect(publisher.published).toEqual([]);
   });
 
   it('should reject a message when the conversation does not exist', async () => {

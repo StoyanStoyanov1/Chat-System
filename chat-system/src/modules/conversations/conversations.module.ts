@@ -28,6 +28,7 @@ import { AuthModule } from '../auth/auth.module';
   exports: [
     CreateConversationUseCase,
     GetConversationByIdUseCase,
+    GetUserConversationsUseCase,
     DeleteConversationUseCase,
     ConversationAccessPolicy,
   ],

@@ -33,6 +33,6 @@ import { ConversationParticipantGuard } from './presentation/guards/conversation
       useClass: PrismaMessageRepository,
     },
   ],
-  exports: [DeleteMessagesByConversationUseCase],
+  exports: [CreateMessageUseCase, DeleteMessagesByConversationUseCase],
 })
 export class MessagesModule {}

@@ -12,3 +12,7 @@ process.env.DATABASE_URL ??=
   'postgresql://chat_system:local-dev-only-password@localhost:5432/chat_system?schema=public';
 process.env.TEST_DATABASE_URL ??=
   'postgresql://chat_system:local-dev-only-password@localhost:5432/chat_system_test?schema=public';
+process.env.THROTTLE_TTL_MS = '60000';
+process.env.THROTTLE_LIMIT = '100000';
+process.env.THROTTLE_AUTH_LIMIT = '100000';
+process.env.THROTTLE_MESSAGES_LIMIT = '100000';
