@@ -6,6 +6,7 @@ import type { Server } from 'node:http';
 import request from 'supertest';
 
 import { AppModule } from '../src/app.module';
+import { resetDatabase } from './helpers/reset-database';
 
 function isHttpServer(value: unknown): value is Server {
   return (
@@ -54,6 +55,7 @@ describe('Messages (e2e)', () => {
     );
 
     await app.init();
+    await resetDatabase(app);
 
     jwtService = app.get(JwtService);
 

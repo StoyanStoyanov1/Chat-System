@@ -1,7 +1,9 @@
 import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 
 import { AppModule } from './app.module';
-import { ValidationPipe } from '@nestjs/common';
+import type { Env } from './config/env.schema';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
@@ -18,7 +20,9 @@ async function bootstrap(): Promise<void> {
   );
   app.enableShutdownHooks();
 
-  await app.listen(3004, '127.0.0.1');
+  const config = app.get(ConfigService<Env, true>);
+
+  await app.listen(config.get('PORT', { infer: true }), '127.0.0.1');
 }
 
 void bootstrap();

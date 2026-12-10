@@ -5,6 +5,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 
 import { AppModule } from '../src/app.module';
+import { resetDatabase } from './helpers/reset-database';
 
 describe('Conversations Authorization (e2e)', () => {
   let app: INestApplication;
@@ -52,6 +53,7 @@ describe('Conversations Authorization (e2e)', () => {
     app = moduleFixture.createNestApplication();
 
     await app.init();
+    await resetDatabase(app);
 
     httpServer = app.getHttpServer() as Server;
     jwtService = app.get(JwtService);

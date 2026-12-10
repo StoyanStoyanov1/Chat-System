@@ -3,6 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { resetDatabase } from './helpers/reset-database';
 
 describe('Auth API (e2e)', () => {
   let app: INestApplication;
@@ -23,6 +24,7 @@ describe('Auth API (e2e)', () => {
 
     app = moduleFixture.createNestApplication();
     await app.init();
+    await resetDatabase(app);
 
     server = app.getHttpServer() as Server;
   });

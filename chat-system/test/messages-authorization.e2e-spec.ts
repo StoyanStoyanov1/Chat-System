@@ -6,6 +6,7 @@ import type { Server } from 'node:http';
 import request from 'supertest';
 
 import { AppModule } from '../src/app.module';
+import { resetDatabase } from './helpers/reset-database';
 
 function getId(body: unknown): string {
   if (typeof body !== 'object' || body === null || !('id' in body) || typeof body.id !== 'string') {
@@ -79,6 +80,7 @@ describe('Messages Authorization (e2e)', () => {
     );
 
     await app.init();
+    await resetDatabase(app);
 
     httpServer = app.getHttpServer() as Server;
     jwtService = app.get(JwtService);

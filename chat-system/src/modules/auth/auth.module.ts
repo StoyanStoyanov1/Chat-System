@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
+import type { Env } from '../../config/env.schema';
 import { UsersModule } from '../users/users.module';
 import { LoginUseCase } from './application/use-cases/login.use-case';
 import { RegisterUseCase } from './application/use-cases/register.use-case';
@@ -12,20 +14,13 @@ import { JwtAuthGuard } from './presentation/guards/jwt-auth.guard';
   imports: [
     UsersModule,
     JwtModule.registerAsync({
-      useFactory: () => {
-        const secret = process.env.JWT_SECRET;
-
-        if (!secret || secret.length < 32) {
-          throw new Error('JWT_SECRET must be configured with at least 32 characters');
-        }
-
-        return {
-          secret,
-          signOptions: {
-            expiresIn: '15m' as const,
-          },
-        };
-      },
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) => ({
+        secret: config.getOrThrow('JWT_SECRET', { infer: true }),
+        signOptions: {
+          expiresIn: '15m' as const,
+        },
+      }),
     }),
   ],
   controllers: [AuthController],
