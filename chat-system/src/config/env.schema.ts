@@ -9,6 +9,8 @@ export const envSchema = z
     DATABASE_URL: z.url(),
     TEST_DATABASE_URL: z.url().optional(),
     JWT_SECRET: z.string().min(32),
+    ACCESS_TOKEN_TTL_MINUTES: z.coerce.number().int().min(1).default(15),
+    REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).default(30),
     CORS_ORIGINS: z
       .string()
       .default('')

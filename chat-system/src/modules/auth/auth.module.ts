@@ -6,6 +6,8 @@ import { UsersModule } from '../users/users.module';
 import { LoginUseCase } from './application/use-cases/login.use-case';
 import { RegisterUseCase } from './application/use-cases/register.use-case';
 import { PASSWORD_HASHER } from './application/tokens/password-hasher.token';
+import { REFRESH_TOKEN_REPOSITORY } from './application/tokens/refresh-token-repository.token';
+import { PrismaRefreshTokenRepository } from './infrastructure/repositories/prisma-refresh-token.repository';
 import { Argon2PasswordHasher } from './infrastructure/security/argon2-password-hasher';
 import { AuthController } from './presentation/controllers/auth.controller';
 import { JwtAuthGuard } from './presentation/guards/jwt-auth.guard';
@@ -18,7 +20,7 @@ import { JwtAuthGuard } from './presentation/guards/jwt-auth.guard';
       useFactory: (config: ConfigService<Env, true>) => ({
         secret: config.getOrThrow('JWT_SECRET', { infer: true }),
         signOptions: {
-          expiresIn: '15m' as const,
+          expiresIn: `${config.getOrThrow('ACCESS_TOKEN_TTL_MINUTES', { infer: true })}m` as const,
         },
       }),
     }),
@@ -28,6 +30,10 @@ import { JwtAuthGuard } from './presentation/guards/jwt-auth.guard';
     RegisterUseCase,
     LoginUseCase,
     JwtAuthGuard,
+    {
+      provide: REFRESH_TOKEN_REPOSITORY,
+      useClass: PrismaRefreshTokenRepository,
+    },
     {
       provide: PASSWORD_HASHER,
       useClass: Argon2PasswordHasher,

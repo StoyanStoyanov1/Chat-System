@@ -10,5 +10,5 @@ export async function resetDatabase(app: INestApplication): Promise<void> {
     throw new Error(`Refusing to reset database "${name}": its name must end with "_test"`);
   }
 
-  await prisma.$executeRaw`TRUNCATE TABLE "Message", "ConversationParticipant", "Conversation", "User" CASCADE`;
+  await prisma.$executeRaw`TRUNCATE TABLE "RefreshToken", "Message", "ConversationParticipant", "Conversation", "User" CASCADE`;
 }

@@ -8,14 +8,15 @@ datasource db {
 }
 
 model User {
-  id           String                    @id @default(uuid())
-  username     String                    @unique @db.VarChar(30)
-  email        String                    @unique @db.VarChar(320)
-  passwordHash String
-  createdAt    DateTime                  @db.Timestamptz(3)
-  updatedAt    DateTime                  @updatedAt @db.Timestamptz(3)
-  participants ConversationParticipant[]
-  messages     Message[]                 @relation("MessageSender")
+  id            String                    @id @default(uuid())
+  username      String                    @unique @db.VarChar(30)
+  email         String                    @unique @db.VarChar(320)
+  passwordHash  String
+  createdAt     DateTime                  @db.Timestamptz(3)
+  updatedAt     DateTime                  @updatedAt @db.Timestamptz(3)
+  participants  ConversationParticipant[]
+  messages      Message[]                 @relation("MessageSender")
+  refreshTokens RefreshToken[]
 }
 
 model Conversation {
@@ -52,4 +53,19 @@ model Message {
 
   @@index([conversationId, createdAt])
   @@index([senderId])
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String
+  familyId  String
+  tokenHash String    @unique
+  expiresAt DateTime  @db.Timestamptz(3)
+  usedAt    DateTime? @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
 }
